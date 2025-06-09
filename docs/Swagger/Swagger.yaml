@@ -23,7 +23,7 @@ paths:
               puntaje: 85
               dificultad: "media"
               preguntasRespondidas: 10
-              categoria: "matemáticas"
+              categoria: "Musica"
       responses:
         '201':
           description: Registro guardado correctamente
