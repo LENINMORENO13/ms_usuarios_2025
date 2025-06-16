@@ -1,0 +1,22 @@
+[
+  {
+    "id": 1,
+    "nombre": "Intervalos",
+    "descripcion": "Preguntas sobre la distancia entre dos notas musicales."
+  },
+  {
+    "id": 2,
+    "nombre": "Teoría Musical",
+    "descripcion": "Conceptos básicos de teoría musical."
+  },
+  {
+    "id": 3,
+    "nombre": "Historia de la Música",
+    "descripcion": "Preguntas sobre compositores y épocas musicales."
+  },
+  {
+    "id": 4,
+    "nombre": "Instrumentos",
+    "descripcion": "Clasificación, partes y funciones de los instrumentos."
+  }
+]
