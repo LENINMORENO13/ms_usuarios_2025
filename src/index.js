@@ -3,28 +3,64 @@ import fetch from 'node-fetch';
 
 const fastify = Fastify({ logger: true })
 
+// Variable para almacenar registros (faltaba esta definición)
+const registros = [];
+
 // GET /usuarios — desde WireMock
 fastify.get('/usuarios', async (request, reply) => {
   try {
+    console.log('Solicitando usuarios desde WireMock...');
     const response = await fetch('https://5534z.wiremockapi.cloud/usuarios');
+    
     if (!response.ok) {
-      return reply.code(502).send({ error: 'No se pudo obtener usuarios desde WireMock' });
+      console.error(`Error en WireMock: ${response.status} ${response.statusText}`);
+      return reply.code(502).send({ 
+        error: 'No se pudo obtener usuarios desde WireMock',
+        status: response.status,
+        statusText: response.statusText
+      });
     }
 
-    const usuarios = await response.json();
-    return usuarios;
+    const responseText = await response.text();
+    console.log('Respuesta raw de WireMock:', responseText);
+    
+    // Limpiar la respuesta - remover comas extra al final de arrays
+    let cleanedResponse = responseText.trim()
+      .replace(/\n/g, '')
+      .replace(/\r/g, '')
+      .replace(/,\s*]/g, ']')  // Remueve comas antes de ]
+      .replace(/,\s*}/g, '}'); // Remueve comas antes de }
+    
+    let usuarios;
+    try {
+      usuarios = JSON.parse(cleanedResponse);
+    } catch (parseError) {
+      console.error('Error al parsear JSON:', parseError.message);
+      console.error('Respuesta limpia:', cleanedResponse);
+      return reply.code(502).send({ 
+        error: 'Respuesta de WireMock no es JSON válido',
+        detalles: parseError.message,
+        respuesta_raw: responseText.substring(0, 200) + '...',
+        respuesta_limpia: cleanedResponse.substring(0, 200) + '...'
+      });
+    }
+
+    console.log(`Usuarios obtenidos exitosamente: ${usuarios.length} usuarios`);
+    return reply.send({
+      mensaje: 'Usuarios obtenidos correctamente',
+      total: usuarios.length,
+      usuarios: usuarios
+    });
 
   } catch (error) {
-    return reply.code(500).send({ error: 'Error al conectar con WireMock' });
+    console.error('Error al conectar con WireMock:', error.message);
+    return reply.code(500).send({ 
+      error: 'Error al conectar con WireMock',
+      detalles: error.message
+    });
   }
 });
 
-// POST /registro
-fastify.post('/registro', async (request, reply) => {
-  const data = request.body;
-  registros.push(data);
-  reply.code(201).send({ mensaje: 'Registro guardado' });
-});
 
 // GET /estadistica/usuario
 fastify.get('/estadistica/usuario', async (request, reply) => {
