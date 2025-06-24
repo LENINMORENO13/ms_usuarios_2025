@@ -1,0 +1,21 @@
+const fastify = require("fastify")({ logger: true });
+const usuariosRoutes = require("./Routes/usuarios.routes");
+const fastifyMongoDB = require("@fastify/mongodb");
+
+fastify.register(fastifyMongoDB, {
+  url: "mongodb://localhost:27017/ms-usuarios",
+});
+
+fastify.register(usuariosRoutes, { prefix: "/usuarios" });
+
+const start = async () => {
+  try {
+    await fastify.listen({ port: 3000, host: "0.0.0.0" });
+    console.log("Servidor corriendo en http://localhost:3000");
+  } catch (err) {
+    fastify.log.error(err);
+    process.exit(1);
+  }
+};
+
+start();
