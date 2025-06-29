@@ -1,0 +1,113 @@
+openapi: 3.0.4
+info:
+  title: API de Notificaciones
+  description: Microservicio para enviar notificaciones programadas por email o WhatsApp.
+  version: 1.1.0
+
+servers:
+  - url: http://localhost:3000
+
+paths:
+  /notificar:
+    get:
+      summary: Programar notificación vía GET
+      description: Recibe datos por query para enviar una notificación.
+      parameters:
+        - in: query
+          name: tipo
+          schema:
+            type: string
+            enum: [email, whatsapp]
+          required: true
+        - in: query
+          name: destino
+          schema:
+            type: string
+          required: true
+        - in: query
+          name: mensaje
+          schema:
+            type: string
+          required: true
+        - in: query
+          name: fecha
+          schema:
+            type: string
+            format: date
+          required: true
+        - in: query
+          name: hora
+          schema:
+            type: string
+            pattern: "^\\d{2}:\\d{2}$"
+          required: true
+      responses:
+        "200":
+          description: Notificación programada correctamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaOK'
+        "400":
+          description: Error en los datos enviados
+
+    post:
+      summary: Programar notificación vía POST
+      description: Recibe una o varias notificaciones a enviar (se pueden programar).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/Notificacion'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/Notificacion'
+      responses:
+        "200":
+          description: Notificación(es) programada(s)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaOK'
+        "400":
+          description: Error en la solicitud
+        "500":
+          description: Error interno
+
+components:
+  schemas:
+    Notificacion:
+      type: object
+      properties:
+        tipo:
+          type: string
+          enum: [email, whatsapp]
+        destino:
+          type: string
+          example: "jfhermoza@pucesi.edu.ec"
+        mensaje:
+          type: string
+          example: "Hola desde el microservicio!"
+        fecha:
+          type: string
+          format: date
+          example: "2025-06-01"
+        hora:
+          type: string
+          pattern: "^\\d{2}:\\d{2}$"
+          example: "15:30"
+      required:
+        - tipo
+        - destino
+        - mensaje
+        - fecha
+        - hora
+
+    RespuestaOK:
+      type: object
+      properties:
+        status:
+          type: string
+          example: "Notificaciones programadas"
