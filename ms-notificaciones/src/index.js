@@ -84,10 +84,16 @@ fastify.get('/notificar', async (req, reply) => {
   }
 });
 
-fastify.listen({ port: process.env.PORT || 3000 }, err => {
-  if (err) throw err;
-  console.log(`🚀 Servidor corriendo en http://localhost:${process.env.PORT || 3000}`);
-});
+if (require.main === module) {
+  fastify.listen({ port: process.env.PORT || 3000 }, err => {
+    if (err) throw err;
+    console.log(`🚀 Servidor corriendo en http://localhost:${process.env.PORT || 3000}`);
+  });
+}
+
+module.exports = fastify;
+
+
 //http://localhost:3000/notificar
 // entrada de email
 //{
