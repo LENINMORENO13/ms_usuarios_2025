@@ -1,0 +1,13 @@
+
+//Ignorar archivos de configuración de Visual Studio Code
+.vscode/
+
+//Ignorar node_modules
+
+node_modules/
+
+//Ignorar archivos de configuración de npm
+
+package-lock.json
+package.json
+
