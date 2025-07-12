@@ -1,0 +1,26 @@
+# Variables de entorno
+.env
+.env.local
+.env.production
+
+# Certificados SSL
+*.pem
+*.key
+*.crt
+
+# Logs
+*.log
+
+# Dependencias
+node_modules/
+
+# Archivos temporales
+*.tmp
+*.temp
+
+# Coverage
+coverage/
+
+# IDE
+.vscode/
+.idea/ 

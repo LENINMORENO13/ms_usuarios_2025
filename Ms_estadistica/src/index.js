@@ -1,16 +1,39 @@
 import Fastify from 'fastify';
 import fetch from 'node-fetch';
+import dotenv from 'dotenv';
+import helmet from 'helmet';
+import httpsRedirect from 'fastify-https-redirect';
+import fs from 'fs';
+import path from 'path';
+import { encrypt, decrypt, securityConfig } from './config/security.js';
 
-const fastify = Fastify({ logger: true })
+// Cargar variables de entorno
+dotenv.config();
 
-// Variable para almacenar registros (faltaba esta definición)
+const fastify = Fastify({ 
+  logger: true,
+  https: process.env.NODE_ENV === 'production' ? {
+    key: fs.readFileSync('./key.pem'),
+    cert: fs.readFileSync('./cert.pem')
+  } : undefined
+});
+
+// Configurar seguridad
+fastify.register(helmet, securityConfig.helmet);
+
+// Redirigir HTTP a HTTPS en producción
+if (process.env.NODE_ENV === 'production') {
+  fastify.register(httpsRedirect);
+}
+
+// Variable para almacenar registros (encriptados)
 const registros = [];
 
 // GET /usuarios — desde WireMock
 fastify.get('/usuarios', async (request, reply) => {
   try {
     console.log('Solicitando usuarios desde WireMock...');
-    const response = await fetch('https://5534z.wiremockapi.cloud/usuarios');
+    const response = await fetch(process.env.WIREMOCK_URL || 'https://5534z.wiremockapi.cloud/usuarios');
     
     if (!response.ok) {
       console.error(`Error en WireMock: ${response.status} ${response.statusText}`);
@@ -28,20 +51,17 @@ fastify.get('/usuarios', async (request, reply) => {
     let cleanedResponse = responseText.trim()
       .replace(/\n/g, '')
       .replace(/\r/g, '')
-      .replace(/,\s*]/g, ']')  // Remueve comas antes de ]
-      .replace(/,\s*}/g, '}'); // Remueve comas antes de }
+      .replace(/,\s*]/g, ']')
+      .replace(/,\s*}/g, '}');
     
     let usuarios;
     try {
       usuarios = JSON.parse(cleanedResponse);
     } catch (parseError) {
       console.error('Error al parsear JSON:', parseError.message);
-      console.error('Respuesta limpia:', cleanedResponse);
       return reply.code(502).send({ 
         error: 'Respuesta de WireMock no es JSON válido',
-        detalles: parseError.message,
-        respuesta_raw: responseText.substring(0, 200) + '...',
-        respuesta_limpia: cleanedResponse.substring(0, 200) + '...'
+        detalles: parseError.message
       });
     }
 
@@ -61,24 +81,41 @@ fastify.get('/usuarios', async (request, reply) => {
   }
 });
 
-
 // GET /estadistica/usuario
 fastify.get('/estadistica/usuario', async (request, reply) => {
   const { usuarioId } = request.query;
-  const userData = registros.find(r => r.usuarioId === usuarioId);
+  
+  // Buscar usuario en registros encriptados
+  const userData = registros.find(r => {
+    try {
+      const decryptedId = decrypt(r.encryptedUsuarioId);
+      return decryptedId === usuarioId;
+    } catch (error) {
+      return false;
+    }
+  });
 
   if (!userData) {
     return reply.code(404).send({ mensaje: 'Usuario no encontrado' });
   }
 
+  // Desencriptar datos sensibles
+  const decryptedData = {
+    usuarioId: decrypt(userData.encryptedUsuarioId),
+    puntaje: decrypt(userData.encryptedPuntaje),
+    preguntasRespondidas: decrypt(userData.encryptedPreguntasRespondidas),
+    categoria: decrypt(userData.encryptedCategoria),
+    dificultad: decrypt(userData.encryptedDificultad)
+  };
+
   return {
-    usuario_id: usuarioId,
+    usuario_id: decryptedData.usuarioId,
     tipo_actualizacion: "calificacion",
     detalle: {
-      calificacion: userData.puntaje,
-      preguntas_respondidas: userData.preguntasRespondidas,
-      categoria: userData.categoria,
-      dificultad: userData.dificultad
+      calificacion: decryptedData.puntaje,
+      preguntas_respondidas: decryptedData.preguntasRespondidas,
+      categoria: decryptedData.categoria,
+      dificultad: decryptedData.dificultad
     },
     timestamp: new Date().toISOString()
   };
@@ -98,9 +135,16 @@ fastify.get('/estadistica/global', async (request, reply) => {
     });
   }
 
-  const totalUsuarios = new Set(registros.map(r => r.usuarioId)).size;
-  const totalPreguntas = registros.reduce((sum, r) => sum + r.preguntasRespondidas, 0);
-  const promedio = registros.reduce((sum, r) => sum + r.puntaje, 0) / registros.length;
+  // Desencriptar todos los registros para cálculos
+  const decryptedRegistros = registros.map(r => ({
+    usuarioId: decrypt(r.encryptedUsuarioId),
+    puntaje: parseFloat(decrypt(r.encryptedPuntaje)),
+    preguntasRespondidas: parseInt(decrypt(r.encryptedPreguntasRespondidas))
+  }));
+
+  const totalUsuarios = new Set(decryptedRegistros.map(r => r.usuarioId)).size;
+  const totalPreguntas = decryptedRegistros.reduce((sum, r) => sum + r.preguntasRespondidas, 0);
+  const promedio = decryptedRegistros.reduce((sum, r) => sum + r.puntaje, 0) / decryptedRegistros.length;
 
   return {
     tipo_estadistica: "global",
@@ -113,11 +157,42 @@ fastify.get('/estadistica/global', async (request, reply) => {
   };
 });
 
+// POST /estadistica/registrar (nuevo endpoint para registrar datos encriptados)
+fastify.post('/estadistica/registrar', async (request, reply) => {
+  const { usuarioId, puntaje, preguntasRespondidas, categoria, dificultad } = request.body;
+
+  // Encriptar datos sensibles antes de almacenar
+  const encryptedData = {
+    encryptedUsuarioId: encrypt(usuarioId.toString()),
+    encryptedPuntaje: encrypt(puntaje.toString()),
+    encryptedPreguntasRespondidas: encrypt(preguntasRespondidas.toString()),
+    encryptedCategoria: encrypt(categoria),
+    encryptedDificultad: encrypt(dificultad),
+    timestamp: new Date().toISOString()
+  };
+
+  registros.push(encryptedData);
+
+  return reply.code(201).send({
+    mensaje: 'Estadística registrada exitosamente',
+    usuarioId: usuarioId,
+    timestamp: encryptedData.timestamp
+  });
+});
+
 // Iniciar servidor
 const start = async () => {
   try {
-    await fastify.listen({ port: 3000 });
-    console.log('Microservicio  corriendo en http://localhost:3000');
+    const port = process.env.PORT || 3000;
+    const httpsPort = process.env.HTTPS_PORT || 3443;
+    
+    if (process.env.NODE_ENV === 'production') {
+      await fastify.listen({ port: httpsPort, host: '0.0.0.0' });
+      console.log(`Microservicio HTTPS corriendo en https://localhost:${httpsPort}`);
+    } else {
+      await fastify.listen({ port: port, host: '0.0.0.0' });
+      console.log(`Microservicio HTTP corriendo en http://localhost:${port}`);
+    }
   } catch (err) {
     fastify.log.error(err);
     process.exit(1);
