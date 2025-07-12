@@ -1,86 +1,35 @@
-const fastify = require('fastify')({ logger: true })
+// 1. Cargar variables de entorno desde el archivo .env.enc (debe estar antes de usar process.env)
+require('./decryptEnv');
 
-// Array temporal para almacenar recordatorios en memoria
-let recordatorios = []
-
-// Ruta de prueba
-fastify.get('/', async (request, reply) => {
-  return { mensaje: '¡Hola desde Fastify!' }
-})
-
-// Crear un nuevo recordatorio
-fastify.post('/recordatorios', async (request, reply) => {
-  const { usuarioId, tipo, mensaje, fechaHora } = request.body
-
-  const nuevo = {
-    id: recordatorios.length + 1,
-    usuarioId,
-    tipo,
-    mensaje,
-    fechaHora
+// 2. Módulos necesarios
+const fs = require('fs');
+const path = require('path');
+const fastify = require('fastify')({
+  logger: true,
+  https: {
+    key: fs.readFileSync(path.join(__dirname, 'key.pem')),
+    cert: fs.readFileSync(path.join(__dirname, 'cert.pem')),
   }
+});
 
-  recordatorios.push(nuevo)
+// 3. Puerto desde .env o por defecto
+const port = process.env.PORT || 3000;
 
-  return reply.code(201).send({ mensaje: 'Recordatorio creado correctamente', data: nuevo })
-})
+// 4. Registrar rutas del microservicio
+const recordatoriosRoutes = require('./routes/recordatoriosroutes');
 
-// Obtener todos los recordatorios
-fastify.get('/recordatorios', async (request, reply) => {
-  return recordatorios
-})
+// Usamos un prefijo para evitar conflictos con la ruta raíz.
+fastify.register(recordatoriosRoutes, { prefix: '/recordatorios' }); // Registra las rutas con el prefijo /recordatorios
 
-// Actualizar un recordatorio por ID
-fastify.put('/recordatorios/:id', async (request, reply) => {
-  const { id } = request.params
-  const { tipo, mensaje, fechaHora } = request.body
-
-  const index = recordatorios.findIndex(r => r.id === parseInt(id))
-
-  if (index === -1) {
-    return reply.code(404).send({ mensaje: 'Recordatorio no encontrado' })
-  }
-
-  recordatorios[index] = {
-    ...recordatorios[index],
-    tipo: tipo || recordatorios[index].tipo,
-    mensaje: mensaje || recordatorios[index].mensaje,
-    fechaHora: fechaHora || recordatorios[index].fechaHora
-  }
-
-  return {
-    mensaje: `Recordatorio ${id} actualizado correctamente`,
-    data: recordatorios[index]
-  }
-})
-
-// Eliminar un recordatorio por ID
-fastify.delete('/recordatorios/:id', async (request, reply) => {
-  const { id } = request.params
-
-  const index = recordatorios.findIndex(r => r.id === parseInt(id))
-
-  if (index === -1) {
-    return reply.code(404).send({ mensaje: 'Recordatorio no encontrado' })
-  }
-
-  const eliminado = recordatorios.splice(index, 1)
-
-  return {
-    mensaje: `Recordatorio ${id} eliminado correctamente`,
-    eliminado: eliminado[0],
-    timestamp: new Date().toISOString()
-  }
-})
-
-// Iniciar servidor
+// 5. Iniciar el servidor
 const start = async () => {
   try {
-    await fastify.listen({ port: 3000, host: '0.0.0.0' })
-    fastify.log.info(`Servidor iniciado en http://localhost:3000`)
+    await fastify.listen({ port, host: '0.0.0.0' });
+    fastify.log.info(`🚀 Servidor HTTPS iniciado en https://localhost:${port}`);
   } catch (err) {
-    fastify.log.error(err)
-    process.exit(1)
+    fastify.log.error(err);
+    process.exit(1);
   }
-}
-start()
+};
+
+start();
