@@ -1,91 +1,68 @@
-// dificultadController.js
+const { ObjectId } = require("mongodb");
 
-let dificultades = [
-  {
-    id: 1,
-    nombre: "Fácil",
-    descripcion: "Preguntas básicas para empezar."
-  },
-  {
-    id: 2,
-    nombre: "Medio",
-    descripcion: "Preguntas de dificultad intermedia."
-  },
-  {
-    id: 3,
-    nombre: "Difícil",
-    descripcion: "Preguntas avanzadas para usuarios expertos."
-  },
-  {
-    id: 4,
-    nombre: "Extremo",
-    descripcion: "Las preguntas están en inglés y tienen la mayor dificultad."
-  }
-];
 
-// Listar todos los niveles
-exports.listar = async (req, reply) => {
-  return reply.send(dificultades);
+exports.listarDificultades = async function (request, reply) {
+  const niveles = await this.mongo.db.collection("dificultades").find().toArray();
+  return reply.send(niveles);
 };
 
-// Crear nuevo nivel
-exports.crear = async (req, reply) => {
-  const { nombre, descripcion } = req.body;
-
-  if (!nombre || !descripcion) {
-    return reply.status(400).send({ mensaje: "Faltan campos requeridos" });
+exports.crearDificultad = async function (request, reply) {
+  const { nivel, descripcion, categoria } = request.body;
+  if (!nivel || !categoria) {
+    return reply.status(400).send({ error: "Faltan campos obligatorios." });
   }
+  const result = await this.mongo.db.collection("dificultades").insertOne({
+    nivel,
+    descripcion,
+    categoria, 
+    fechaCreacion: new Date(),
+  });
 
-  const nuevaDificultad = {
-    id: dificultades.length + 1,
-    nombre,
-    descripcion
-  };
-
-  dificultades.push(nuevaDificultad);
-
-  return reply.code(201).send({
-    mensaje: "Nivel de dificultad creado correctamente",
-    data: nuevaDificultad
+  return reply.status(201).send({
+    mensaje: `Dificultad ${nivel} creada correctamente.`,
+    id: result.insertedId,
   });
 };
 
-// Actualizar nivel existente
-exports.actualizar = async (req, reply) => {
-  const { id } = req.params;
-  const { nombre, descripcion } = req.body;
+exports.actualizarDificultad = async function (request, reply) {
+  const { id } = request.params;
+  const { nivel, descripcion, categoria } = request.body;
 
-  const index = dificultades.findIndex(d => d.id === parseInt(id));
-  if (index === -1) {
-    return reply.status(404).send({ mensaje: "Nivel de dificultad no encontrado" });
+  if (!ObjectId.isValid(id)) {
+    return reply.status(400).send({ error: "ID no válido." });
   }
 
-  dificultades[index] = {
-    ...dificultades[index],
-    nombre: nombre || dificultades[index].nombre,
-    descripcion: descripcion || dificultades[index].descripcion
-  };
+  const campos = {};
+  if (nivel) campos.nivel = nivel;
+  if (descripcion) campos.descripcion = descripcion;
+  if (categoria) campos.categoria = categoria;
 
-  return reply.send({
-    mensaje: `Nivel ${id} actualizado correctamente`,
-    data: dificultades[index]
-  });
+  const result = await this.mongo.db.collection("dificultades").updateOne(
+    { _id: new ObjectId(id) },
+    { $set: campos }
+  );
+
+  if (result.matchedCount === 0) {
+    return reply.status(404).send({ error: "Dificultad no encontrada." });
+  }
+
+  return reply.send({ mensaje: `Dificultad ${id} actualizada correctamente.` });
 };
-  
-// Eliminar nivel por ID
-exports.eliminar = async (req, reply) => {
-  const { id } = req.params;
 
-  const index = dificultades.findIndex(d => d.id === parseInt(id));
-  if (index === -1) {
-    return reply.status(404).send({ mensaje: "Nivel no encontrado" });
+exports.eliminarDificultad = async function (request, reply) {
+  const { id } = request.params;
+
+  if (!ObjectId.isValid(id)) {
+    return reply.status(400).send({ error: "ID no válido." });
   }
 
-  const eliminado = dificultades.splice(index, 1);
+  const dificultad = await this.mongo.db.collection("dificultades").findOne({ _id: new ObjectId(id) });
 
-  return reply.send({
-    mensaje: `Nivel ${id} eliminado correctamente`,
-    eliminado: eliminado[0],
-    timestamp: new Date().toISOString()
-  });
+  if (!dificultad) {
+    return reply.status(404).send({ error: "Dificultad no encontrada." });
+  }
+
+  await this.mongo.db.collection("dificultades").deleteOne({ _id: new ObjectId(id) });
+
+  return reply.send({ mensaje: `Dificultad ${dificultad.nivel} eliminada correctamente.` });
 };
