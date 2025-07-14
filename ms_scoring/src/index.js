@@ -1,79 +1,57 @@
-const Fastify = require('fastify')
-const axios = require('axios')
+ const Fastify = require('fastify');
+const { obtenerPregunta } = require('./services/preguntasService');
+const { actualizarPuntaje } = require('./services/usuariosService');
+const { publicarEvento } = require('./services/eventoPublisher');
+const { calcularPuntaje } = require('./utils/puntaje');
 
-const fastify = Fastify({ logger: true })
-
-const MS_PREGUNTAS_URL = 'http://localhost:4000' // Cambia al URL real
-const MS_USUARIOS_URL = 'http://localhost:5000' // Cambia al URL real
-
-const puntosPorDificultad = {
-  fácil: 5,
-  media: 10,
-  difícil: 15,
-}
-
-function evaluarRespuesta(tipo, respuestaUsuario, respuestaCorrecta) {
-  if (tipo === 'opcion_multiple' || tipo === 'verdadero_falso') {
-    return respuestaUsuario === respuestaCorrecta
-  }
-  return false
-}
+const fastify = Fastify({ logger: true });
 
 fastify.post('/evaluar', async (request, reply) => {
+  const { userId, questionId, respuesta, dificultad, tipo } = request.body;
+
+  if (!userId || !questionId || respuesta === undefined || !dificultad || !tipo) {
+    return reply.code(400).send({ error: "Faltan campos requeridos" });
+  }
+
   try {
-    const { userId, questionId, respuesta, dificultad, tipo } = request.body
+    const pregunta = await obtenerPregunta(questionId);
+    const respuestaCorrecta = pregunta.respuesta_correcta;
 
-    if (!userId || !questionId || respuesta === undefined || !dificultad || !tipo) {
-      return reply.status(400).send({ error: 'Faltan datos obligatorios' })
-    }
+    const esCorrecta = respuesta === respuestaCorrecta;
+    const puntaje = esCorrecta ? calcularPuntaje(dificultad) : 0;
 
-    if (!['opcion_multiple', 'verdadero_falso'].includes(tipo)) {
-      return reply.status(400).send({ error: `Tipo de pregunta no soportado: ${tipo}` })
-    }
+    await actualizarPuntaje(userId, {
+      puntajeGanado: puntaje,
+      preguntaId: questionId,
+      resultado: esCorrecta ? "correcto" : "incorrecto"
+    });
 
-    const preguntaRes = await axios.get(`${MS_PREGUNTAS_URL}/preguntas/${questionId}`)
-    const preguntaData = preguntaRes.data
-
-    if (!preguntaData || !preguntaData.respuestaCorrecta) {
-      return reply.status(404).send({ error: 'Pregunta no encontrada o sin respuesta correcta' })
-    }
-
-    const correcta = evaluarRespuesta(tipo, respuesta, preguntaData.respuestaCorrecta)
-    const puntos = correcta ? puntosPorDificultad[dificultad] || 0 : 0
-
-    try {
-      await axios.patch(`${MS_USUARIOS_URL}/usuarios/${userId}/puntaje`, {
-        puntos,
-        progreso: null,
-      })
-    } catch (err) {
-      fastify.log.error(`Error actualizando puntaje usuario: ${err.message}`)
-    }
-
-    fastify.log.info({
-      evento: 'respuesta.evaluada',
+    await publicarEvento({
       userId,
       questionId,
-      correcta,
-      puntos,
-      tipo,
+      resultado: esCorrecta ? "correcto" : "incorrecto",
+      puntaje,
       dificultad,
-    })
+      tipo,
+      fecha: new Date().toISOString()
+    });
 
-    return reply.send({ correcta, puntos })
-  } catch (error) {
-    fastify.log.error(error)
-    return reply.status(500).send({ error: 'Error interno del servidor' })
-  }
-})
+    return reply.send({
+      resultado: esCorrecta ? "correcto" : "incorrecto",
+      puntaje
+    });
 
-const start = async () => {
-  try {
-    await fastify.listen({ port: 3000 })
-    fastify.log.info('Microservicio de Calificación corriendo en puerto 3000')
   } catch (err) {
-    fastify.log.error(err)
-    process.exit(1)
+    fastify.log.error(err);
+    return reply.code(500).send({ error: "Error interno del servidor" });
   }
-}
-start()
+});
+
+fastify.listen({ port: 3000, host: '0.0.0.0' }, (err, address) => {
+  if (err) {
+    fastify.log.error(err);
+    process.exit(1);
+  }
+  fastify.log.info(`Servidor corriendo en ${address}`);
+});
+
