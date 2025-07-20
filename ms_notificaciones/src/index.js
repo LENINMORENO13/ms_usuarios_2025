@@ -1,5 +1,12 @@
 require('dotenv').config();
-const fastify = require('fastify')({ logger: true });
+const fs = require('fs');
+const fastify = require('fastify')({
+  logger: true,
+  https: {
+    key: fs.readFileSync('./cert/key.pem'),
+    cert: fs.readFileSync('./cert/cert.pem')
+  }
+});
 const { DateTime } = require('luxon');
 const mail_servicio = require('./servicios/emailserv');
 const whats_servicio = require('./servicios/whatsapserv');
@@ -9,7 +16,6 @@ fastify.post('/notificar', async (req, reply) => {
   const notificaciones = Array.isArray(datos) ? datos : [datos];
 
   for (const { tipo, destino, mensaje, fecha, hora } of notificaciones) {
-    // Validaciones básicas
     if (!tipo || !destino || !mensaje || !fecha || !hora) {
       return reply.code(400).send({ error: "Faltan campos requeridos: tipo, destino, mensaje, fecha, hora" });
     }
@@ -53,7 +59,6 @@ fastify.post('/notificar', async (req, reply) => {
     if (esperaMs > 0) {
       setTimeout(enviar, esperaMs);
     } else {
-      // Si ya pasó la hora, se envía inmediatamente
       await enviar();
     }
   }
@@ -85,25 +90,10 @@ fastify.get('/notificar', async (req, reply) => {
 });
 
 if (require.main === module) {
-  fastify.listen({ port: process.env.PORT || 3000 }, err => {
+  fastify.listen({ port: process.env.PORT || 443 }, err => {
     if (err) throw err;
-    console.log(`🚀 Servidor corriendo en http://localhost:${process.env.PORT || 3000}`);
+    console.log(`🚀 Servidor HTTPS corriendo en https://localhost:${process.env.PORT || 443}`);
   });
 }
 
 module.exports = fastify;
-
-
-//http://localhost:3000/notificar
-// entrada de email
-//{
-  //"tipo": "email",
-  //"destino": "correo@ejemplo.com",
-  //"mensaje": "Hola desde el microservicio!"
-//}
-//entrada para mensaje de whats
-//{
-  //"tipo": "whatsapp", 
-  //"destino": "whatsapp:+593xxxxxxxxx",
-  //"mensaje": "Hola por WhatsApp!"
-//}
