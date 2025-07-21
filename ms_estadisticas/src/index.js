@@ -29,23 +29,21 @@ if (process.env.NODE_ENV === 'production') {
 // Variable para almacenar registros (encriptados)
 const registros = [];
 
-// GET /usuarios — desde WireMock
-fastify.get('/usuarios', async (request, reply) => {
+// Variable para almacenar usuarios de WireMock
+let usuariosWireMock = [];
+
+// Función para cargar usuarios desde WireMock
+async function cargarUsuariosWireMock() {
   try {
-    console.log('Solicitando usuarios desde WireMock...');
+    console.log('Cargando usuarios desde WireMock...');
     const response = await fetch(process.env.WIREMOCK_URL || 'https://5534z.wiremockapi.cloud/usuarios');
     
     if (!response.ok) {
       console.error(`Error en WireMock: ${response.status} ${response.statusText}`);
-      return reply.code(502).send({ 
-        error: 'No se pudo obtener usuarios desde WireMock',
-        status: response.status,
-        statusText: response.statusText
-      });
+      return [];
     }
 
     const responseText = await response.text();
-    console.log('Respuesta raw de WireMock:', responseText);
     
     // Limpiar la respuesta - remover comas extra al final de arrays
     let cleanedResponse = responseText.trim()
@@ -59,17 +57,31 @@ fastify.get('/usuarios', async (request, reply) => {
       usuarios = JSON.parse(cleanedResponse);
     } catch (parseError) {
       console.error('Error al parsear JSON:', parseError.message);
-      return reply.code(502).send({ 
-        error: 'Respuesta de WireMock no es JSON válido',
-        detalles: parseError.message
-      });
+      return [];
     }
 
-    console.log(`Usuarios obtenidos exitosamente: ${usuarios.length} usuarios`);
+    console.log(`Usuarios cargados exitosamente: ${usuarios.length} usuarios`);
+    return usuarios;
+  } catch (error) {
+    console.error('Error al cargar usuarios desde WireMock:', error.message);
+    return [];
+  }
+}
+
+
+
+// GET /usuarios — desde WireMock (público)
+fastify.get('/usuarios', async (request, reply) => {
+  try {
+    // Cargar usuarios si no están cargados
+    if (usuariosWireMock.length === 0) {
+      usuariosWireMock = await cargarUsuariosWireMock();
+    }
+    
     return reply.send({
       mensaje: 'Usuarios obtenidos correctamente',
-      total: usuarios.length,
-      usuarios: usuarios
+      total: usuariosWireMock.length,
+      usuarios: usuariosWireMock
     });
 
   } catch (error) {
@@ -81,9 +93,14 @@ fastify.get('/usuarios', async (request, reply) => {
   }
 });
 
-// GET /estadistica/usuario
+// GET /estadistica/usuario (público)
 fastify.get('/estadistica/usuario', async (request, reply) => {
   const { usuarioId } = request.query;
+  
+  // Cargar usuarios si no están cargados
+  if (usuariosWireMock.length === 0) {
+    usuariosWireMock = await cargarUsuariosWireMock();
+  }
   
   // Buscar usuario en registros encriptados
   const userData = registros.find(r => {
@@ -96,7 +113,34 @@ fastify.get('/estadistica/usuario', async (request, reply) => {
   });
 
   if (!userData) {
-    return reply.code(404).send({ mensaje: 'Usuario no encontrado' });
+    // Si no hay datos encriptados, buscar en usuarios de WireMock
+    const usuarioWireMock = usuariosWireMock.find(u => u.id.toString() === usuarioId);
+    
+    if (!usuarioWireMock) {
+      return reply.code(404).send({ 
+        mensaje: 'Usuario no encontrado',
+        usuarioId: usuarioId
+      });
+    }
+
+    // Devolver información básica del usuario de WireMock
+    return {
+      usuario_id: usuarioWireMock.id,
+      tipo_actualizacion: "informacion_usuario",
+      detalle: {
+        nombre: usuarioWireMock.nombre,
+        apellido: usuarioWireMock.apellido,
+        correo: usuarioWireMock.correo,
+        genero: usuarioWireMock.genero,
+        pais: usuarioWireMock.pais,
+        fecha_creacion: usuarioWireMock.fecha_creacion,
+        calificacion: 0,
+        preguntas_respondidas: 0,
+        categoria: "sin_categoria",
+        dificultad: "sin_dificultad"
+      },
+      timestamp: new Date().toISOString()
+    };
   }
 
   // Desencriptar datos sensibles
@@ -121,35 +165,36 @@ fastify.get('/estadistica/usuario', async (request, reply) => {
   };
 });
 
-// GET /estadistica/global
+// GET /estadistica/global (público)
 fastify.get('/estadistica/global', async (request, reply) => {
-  if (registros.length === 0) {
-    return reply.send({
-      tipo_estadistica: "global",
-      datos: {
-        total_usuarios: 0,
-        promedio_calificacion: 0,
-        total_preguntas_respondidas: 0
-      },
-      timestamp: new Date().toISOString()
-    });
+  // Cargar usuarios si no están cargados
+  if (usuariosWireMock.length === 0) {
+    usuariosWireMock = await cargarUsuariosWireMock();
   }
+  
+  // Contar usuarios de WireMock
+  const totalUsuariosWireMock = usuariosWireMock.length;
+  
+  // Calcular estadísticas de registros encriptados (si existen)
+  let totalPreguntas = 0;
+  let promedio = 0;
+  
+  if (registros.length > 0) {
+    // Desencriptar todos los registros para cálculos
+    const decryptedRegistros = registros.map(r => ({
+      usuarioId: decrypt(r.encryptedUsuarioId),
+      puntaje: parseFloat(decrypt(r.encryptedPuntaje)),
+      preguntasRespondidas: parseInt(decrypt(r.encryptedPreguntasRespondidas))
+    }));
 
-  // Desencriptar todos los registros para cálculos
-  const decryptedRegistros = registros.map(r => ({
-    usuarioId: decrypt(r.encryptedUsuarioId),
-    puntaje: parseFloat(decrypt(r.encryptedPuntaje)),
-    preguntasRespondidas: parseInt(decrypt(r.encryptedPreguntasRespondidas))
-  }));
-
-  const totalUsuarios = new Set(decryptedRegistros.map(r => r.usuarioId)).size;
-  const totalPreguntas = decryptedRegistros.reduce((sum, r) => sum + r.preguntasRespondidas, 0);
-  const promedio = decryptedRegistros.reduce((sum, r) => sum + r.puntaje, 0) / decryptedRegistros.length;
+    totalPreguntas = decryptedRegistros.reduce((sum, r) => sum + r.preguntasRespondidas, 0);
+    promedio = decryptedRegistros.reduce((sum, r) => sum + r.puntaje, 0) / decryptedRegistros.length;
+  }
 
   return {
     tipo_estadistica: "global",
     datos: {
-      total_usuarios: totalUsuarios,
+      total_usuarios: totalUsuariosWireMock,
       promedio_calificacion: Number(promedio.toFixed(2)),
       total_preguntas_respondidas: totalPreguntas
     },
@@ -157,34 +202,17 @@ fastify.get('/estadistica/global', async (request, reply) => {
   };
 });
 
-// POST /estadistica/registrar (nuevo endpoint para registrar datos encriptados)
-fastify.post('/estadistica/registrar', async (request, reply) => {
-  const { usuarioId, puntaje, preguntasRespondidas, categoria, dificultad } = request.body;
 
-  // Encriptar datos sensibles antes de almacenar
-  const encryptedData = {
-    encryptedUsuarioId: encrypt(usuarioId.toString()),
-    encryptedPuntaje: encrypt(puntaje.toString()),
-    encryptedPreguntasRespondidas: encrypt(preguntasRespondidas.toString()),
-    encryptedCategoria: encrypt(categoria),
-    encryptedDificultad: encrypt(dificultad),
-    timestamp: new Date().toISOString()
-  };
-
-  registros.push(encryptedData);
-
-  return reply.code(201).send({
-    mensaje: 'Estadística registrada exitosamente',
-    usuarioId: usuarioId,
-    timestamp: encryptedData.timestamp
-  });
-});
 
 // Iniciar servidor
 const start = async () => {
   try {
     const port = process.env.PORT || 3000;
     const httpsPort = process.env.HTTPS_PORT || 3443;
+    
+    // Cargar usuarios de WireMock al iniciar
+    console.log('Iniciando microservicio...');
+    usuariosWireMock = await cargarUsuariosWireMock();
     
     if (process.env.NODE_ENV === 'production') {
       await fastify.listen({ port: httpsPort, host: '0.0.0.0' });
