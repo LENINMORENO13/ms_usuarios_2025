@@ -69,7 +69,7 @@
     "serve-static": "^2.2.0",
     "setprototypeof": "^1.2.0",
     "side-channel": "^1.1.0",
-    "side-channel-list": "^1.0.0",
+    "side-channel-list": "^1.0.1",
     "side-channel-map": "^1.0.1",
     "side-channel-weakmap": "^1.0.2",
     "statuses": "^2.0.2",
@@ -83,6 +83,7 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "start:https": "set NODE_ENV=production && node index.js",
+    "setup": "node setup.js",
     "generate-certs": "openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -days 365 -nodes",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
