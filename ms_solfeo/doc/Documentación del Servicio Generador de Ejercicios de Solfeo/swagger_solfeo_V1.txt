@@ -1,0 +1,238 @@
+openapi: 3.0.0
+info:
+  title: Generador de Ejercicios de Solfeo
+  version: 1.0.0
+  description: API REST que genera ejercicios de solfeo rítmico y melódico para entrenamiento musical.
+  contact:
+    email: soporte@musicaapi.com
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.musica.com/v1
+    description: Servidor de producción
+  - url: https://sandbox.musica.com/v1
+    description: Servidor de pruebas
+
+tags:
+  - name: Ejercicios
+    description: Generación de ejercicios de solfeo rítmico y melódico
+
+paths:
+  /ejercicios/ritmico:
+    get:
+      tags:
+        - Ejercicios
+      summary: Obtener ejercicio rítmico
+      description: Genera un ejercicio de solfeo rítmico basado en los parámetros proporcionados
+      operationId: getEjercicioRitmico
+      parameters:
+        - in: query
+          name: compas
+          schema:
+            type: string
+            enum: ["2/4", "3/4", "4/4", "6/8"]
+            default: "4/4"
+          description: Tipo de compás para el ejercicio
+          required: true
+        - in: query
+          name: nivel
+          schema:
+            type: string
+            enum: [basico, medio, avanzado]
+            default: medio
+          description: Nivel de dificultad del ejercicio
+        - in: query
+          name: duracion
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 16
+            default: 4
+          description: Duración del ejercicio en compases
+      responses:
+        '200':
+          description: Ejercicio rítmico generado con éxito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EjercicioRitmico'
+        '400':
+          description: Parámetros inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Error interno del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /ejercicios/melodico:
+    get:
+      tags:
+        - Ejercicios
+      summary: Obtener ejercicio melódico
+      description: Genera un ejercicio de solfeo melódico basado en los parámetros proporcionados
+      operationId: getEjercicioMelodico
+      parameters:
+        - in: query
+          name: compas
+          schema:
+            type: string
+            enum: ["2/4", "3/4", "4/4", "6/8"]
+            default: "4/4"
+          description: Tipo de compás para el ejercicio
+          required: true
+        - in: query
+          name: escala
+          schema:
+            type: string
+            enum: ["C mayor", "G mayor", "D mayor", "A mayor", "E mayor", "F mayor", "Bb mayor", "Eb mayor", "Ab mayor", "a menor", "e menor", "d menor", "g menor", "c menor"]
+            default: "C mayor"
+          description: Escala musical para el ejercicio
+        - in: query
+          name: ambitus
+          schema:
+            type: string
+            example: "C4-C5"
+          description: Rango de notas (ej. C4-C5)
+        - in: query
+          name: duracion
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 16
+            default: 4
+          description: Duración del ejercicio en compases
+        - in: query
+          name: clave
+          schema:
+            type: string
+            enum: [sol, fa, do]
+            default: "sol"
+          description: Clave musical para el ejercicio
+        - in: query
+          name: alteraciones
+          schema:
+            type: boolean
+            default: false
+          description: Incluir alteraciones en el ejercicio
+      responses:
+        '200':
+          description: Ejercicio melódico generado con éxito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EjercicioMelodico'
+        '400':
+          description: Parámetros inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Error interno del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    EjercicioRitmico:
+      type: object
+      required:
+        - compas
+        - nivel
+        - duracion
+        - ejercicio
+      properties:
+        compas:
+          type: string
+          example: "4/4"
+        nivel:
+          type: string
+          example: "medio"
+        duracion:
+          type: integer
+          example: 4
+        ejercicio:
+          type: array
+          items:
+            type: object
+            required:
+              - figura
+              - duracion
+            properties:
+              figura:
+                type: string
+                description: Figura musical 
+                example: "corchea"
+              duracion:
+                type: number
+                description: Duración en tiempos relativos dentro del compás 
+                example: 0.5
+
+    EjercicioMelodico:
+      type: object
+      required:
+        - compas
+        - escala
+        - ambitus
+        - duracion
+        - clave
+        - alteraciones
+        - ejercicio
+      properties:
+        compas:
+          type: string
+          example: "4/4"
+        escala:
+          type: string
+          example: "C mayor"
+        ambitus:
+          type: string
+          example: "C4-C5"
+        duracion:
+          type: integer
+          example: 4
+        clave:
+          type: string
+          example: "sol"
+        alteraciones:
+          type: boolean
+          example: false
+        ejercicio:
+          type: array
+          items:
+            type: object
+            required:
+              - nota
+              - duracion
+            properties:
+              nota:
+                type: string
+                example: "C4"
+              duracion:
+                type: string
+                description: Figura musical 
+                example: "negra"
+
+    Error:
+      type: object
+      required:
+        - codigo
+        - mensaje
+      properties:
+        codigo:
+          type: integer
+          example: 400
+        mensaje:
+          type: string
+          example: "Parámetro 'compas' inválido"
+        detalles:
+          type: string
+          example: "El valor '5/4' no es un compás válido. Valores permitidos: 2/4, 3/4, 4/4, 6/8"
