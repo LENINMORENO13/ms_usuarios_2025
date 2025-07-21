@@ -1,0 +1,31 @@
+openapi: 3.0.0
+info:
+  title: Generador de Ejercicios de Solfeo
+  version: 1.0.0
+paths:
+  /ejercicios/ritmico:
+    get:
+      summary: Obtener ejercicio rítmico
+      parameters:
+        - name: compas
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: ["2/4","3/4","4/4","6/8"]
+      responses:
+        '200':
+          description: OK
+  /ejercicios/melodico:
+    get:
+      summary: Obtener ejercicio melódico
+      parameters:
+        - name: compas
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: ["2/4","3/4","4/4","6/8"]
+      responses:
+        '200':
+          description: OK
