@@ -1,0 +1,12 @@
+version: '3.8'
+
+services:
+  ms_notificaciones:
+    build: .
+    container_name: ms_notificaciones
+    ports:
+      - "443:443"
+    volumes:
+      - ./cert:/app/cert
+      - ./.env:/app/.env
+    restart: unless-stopped
