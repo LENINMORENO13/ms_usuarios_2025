@@ -6,8 +6,6 @@ const secretKey = "mi_secreto_super_seguro";
 
 const envPath = "./.env";
 const encEnvPath = "../.env.enc";
-const keyPath = "./key.pem";
-const certPath = "./cert.pem";
 
 function decryptEnv() {
   if (!fs.existsSync(envPath)) {
@@ -28,10 +26,11 @@ dotenv.config({ path: envPath });
 
 const fastify = require("fastify")({
   logger: true,
-  https: {
-    key: fs.readFileSync(keyPath),
-    cert: fs.readFileSync(certPath),
-  },
+  // 🚫 Elimina esta parte para usar HTTP
+  // https: {
+  //   key: fs.readFileSync("./key.pem"),
+  //   cert: fs.readFileSync("./cert.pem"),
+  // },
 });
 
 const fastifyMongoDB = require("@fastify/mongodb");
@@ -46,7 +45,7 @@ fastify.register(dificultadRoutes, { prefix: "/dificultad" });
 const start = async () => {
   try {
     await fastify.listen({ port: parseInt(process.env.PORT) || 3001, host: "0.0.0.0" });
-    console.log(`Servidor corriendo en https://localhost:${process.env.PORT || 3001}`);
+    console.log(`Servidor corriendo en http://localhost:${process.env.PORT || 3001}`);
   } catch (err) {
     fastify.log.error(err);
     process.exit(1);
