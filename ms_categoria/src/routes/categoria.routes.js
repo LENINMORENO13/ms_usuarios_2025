@@ -42,14 +42,9 @@ async function categoriaRoutes(fastify, options) {
           type: "object",
           required: ["nombre"],
           properties: {
-            nombre: {
-              type: "string",
-              minLength: 3,
-              maxLength: 50,
-            },
+            nombre: { type: "string" },
           },
         },
-
         response: {
           201: {
             type: "object",
