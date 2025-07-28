@@ -14,19 +14,13 @@ const getCategorias = async (request, reply) => {
 // Crear una nueva categoría
 const postCategoria = async (request, reply) => {
   const { nombre } = request.body;
-
-  if (!nombre || nombre.trim() === '') {
-    return reply.code(400).send({ error: 'El nombre es obligatorio.' });
-  }
-
   try {
-    const nuevaCategoria = await crearCategoria(nombre.trim());
+    const nuevaCategoria = await crearCategoria(nombre);
     reply.code(201).send(nuevaCategoria);
   } catch (error) {
     reply.code(400).send({ error: error.message });
   }
 };
-
 
 // Eliminar categoría por ID
 const deleteCategoria = async (request, reply) => {
