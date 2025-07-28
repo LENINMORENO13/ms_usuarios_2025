@@ -6,3 +6,19 @@ node_modules/
 
 # Archivos de logs
 *.log
+
+# Archivos de certificados
+*.crt
+*.key
+certs/
+
+# Archivos de sistema
+.DS_Store
+Thumbs.db
+
+# Docker temporales
+docker-compose.override.yml
+*.pem
+
+# Simuladores / pruebas
+wiremock/

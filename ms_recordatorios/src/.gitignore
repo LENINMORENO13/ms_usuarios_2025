@@ -1,8 +1,19 @@
-# Ignorar dependencias
+# Node.js
 node_modules/
-
-# Archivos de entorno
+npm-debug.log
 .env
-
-# Archivos de logs
+.env.enc
+.env.*.enc
 *.log
+
+# Certificados SSL
+cert.pem
+key.pem
+
+# Archivos del sistema / IDE
+.DS_Store
+.vscode/
+*.swp
+
+# Docker
+*.pid

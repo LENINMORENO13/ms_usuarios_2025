@@ -1,5 +1,3 @@
-const connectDB = require('./db');
-
 const fs = require('fs');
 const path = require('path');
 const fastify = require('fastify')({
@@ -10,9 +8,9 @@ const fastify = require('fastify')({
   }
 });
 
+const connectDB = require('./db');
 
 // Swagger
-// 👇 REGISTRAR PLUGINS DE SWAGGER ANTES DE start()
 fastify.register(require('@fastify/swagger'), {
   swagger: {
     info: {
@@ -21,7 +19,7 @@ fastify.register(require('@fastify/swagger'), {
       version: '1.0.0'
     },
     host: 'localhost:3000',
-    schemes: ['http'],
+    schemes: ['https'], // CAMBIAMOS A HTTPS
     consumes: ['application/json'],
     produces: ['application/json']
   }
@@ -41,7 +39,7 @@ fastify.register(require('@fastify/swagger-ui'), {
 fastify.register(require('./src/routes/categoria.routes'), { prefix: '/api' });
 
 fastify.get('/', async (request, reply) => {
-  return { mensaje: '¡Hola desde el microservicio de Categorías de Solfeapp!' };
+  return { mensaje: '¡Hola desde el microservicio de Categorías de Solfeapp con HTTPS!' };
 });
 
 const start = async () => {
@@ -53,8 +51,8 @@ const start = async () => {
     await fastify.ready();
     fastify.swagger();
 
-    console.log('Servidor corriendo en http://localhost:3000');
-    console.log('Documentación en http://localhost:3000/docs');
+    console.log('✅ Servidor corriendo en https://localhost:3000');
+    console.log('📘 Documentación en https://localhost:3000/docs');
   } catch (err) {
     fastify.log.error(err);
     process.exit(1);

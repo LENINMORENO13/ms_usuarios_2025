@@ -90,7 +90,7 @@ fastify.get('/notificar', async (req, reply) => {
 });
 
 if (require.main === module) {
-  fastify.listen({ port: process.env.PORT || 443 }, err => {
+  fastify.listen({ port: process.env.PORT || 443, host: '0.0.0.0' }, err => {
     if (err) throw err;
     console.log(`🚀 Servidor HTTPS corriendo en https://localhost:${process.env.PORT || 443}`);
   });
