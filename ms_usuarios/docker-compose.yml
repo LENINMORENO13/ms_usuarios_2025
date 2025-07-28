@@ -1,0 +1,30 @@
+version: '3.9'
+
+services:
+  mongo:
+    image: mongo:6.0
+    container_name: ms_usuarios_mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+  
+  ms_usuarios:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ms_usuarios_app
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mongo
+    volumes:
+      - ./certs:/app/certs
+      - ./src:/app/src
+      - ./docs:/app/docs
+      - ./.env:/app/.env
+    environment:
+      - MONGO_URL=mongodb://mongo:27017/ms-usuarios
+
+volumes:
+  mongo_data: 
