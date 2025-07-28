@@ -6,6 +6,8 @@ import httpsRedirect from 'fastify-https-redirect';
 import fs from 'fs';
 import path from 'path';
 import { encrypt, decrypt, securityConfig } from './config/security.js';
+import { connectToDatabase } from './config/database.js';
+import { EstadisticasService } from './services/estadisticasService.js';
 
 // Cargar variables de entorno
 dotenv.config();
@@ -167,39 +169,132 @@ fastify.get('/estadistica/usuario', async (request, reply) => {
 
 // GET /estadistica/global (público)
 fastify.get('/estadistica/global', async (request, reply) => {
-  // Cargar usuarios si no están cargados
-  if (usuariosWireMock.length === 0) {
-    usuariosWireMock = await cargarUsuariosWireMock();
+  try {
+    // Intentar obtener estadísticas desde MongoDB primero
+    const estadisticasMongo = await EstadisticasService.obtenerEstadisticasGlobales();
+    
+    // Cargar usuarios si no están cargados
+    if (usuariosWireMock.length === 0) {
+      usuariosWireMock = await cargarUsuariosWireMock();
+    }
+    
+    // Combinar datos de MongoDB con WireMock
+    return {
+      tipo_estadistica: "global",
+      datos: {
+        total_usuarios: usuariosWireMock.length,
+        promedio_calificacion: estadisticasMongo.promedioCalificacion || 0,
+        total_preguntas_respondidas: estadisticasMongo.totalPreguntas || 0,
+        promedio_tiempo: estadisticasMongo.promedioTiempo || 0
+      },
+      fuente: "MongoDB + WireMock",
+      timestamp: new Date().toISOString()
+    };
+  } catch (error) {
+    console.error('Error al obtener estadísticas globales:', error);
+    return reply.code(500).send({ 
+      error: 'Error al obtener estadísticas globales',
+      detalles: error.message
+    });
   }
-  
-  // Contar usuarios de WireMock
-  const totalUsuariosWireMock = usuariosWireMock.length;
-  
-  // Calcular estadísticas de registros encriptados (si existen)
-  let totalPreguntas = 0;
-  let promedio = 0;
-  
-  if (registros.length > 0) {
-    // Desencriptar todos los registros para cálculos
-    const decryptedRegistros = registros.map(r => ({
-      usuarioId: decrypt(r.encryptedUsuarioId),
-      puntaje: parseFloat(decrypt(r.encryptedPuntaje)),
-      preguntasRespondidas: parseInt(decrypt(r.encryptedPreguntasRespondidas))
-    }));
+});
 
-    totalPreguntas = decryptedRegistros.reduce((sum, r) => sum + r.preguntasRespondidas, 0);
-    promedio = decryptedRegistros.reduce((sum, r) => sum + r.puntaje, 0) / decryptedRegistros.length;
+// GET /estadistica/historial - Nuevo endpoint para historial
+fastify.get('/estadistica/historial', async (request, reply) => {
+  try {
+    const { usuarioId, limite = 10 } = request.query;
+    
+    if (!usuarioId) {
+      return reply.code(400).send({ 
+        error: 'usuarioId es requerido' 
+      });
+    }
+    
+    const historial = await EstadisticasService.obtenerHistorialUsuario(usuarioId, parseInt(limite));
+    
+    return {
+      tipo_estadistica: "historial",
+      usuarioId: parseInt(usuarioId),
+      datos: historial,
+      total_registros: historial.length,
+      timestamp: new Date().toISOString()
+    };
+  } catch (error) {
+    console.error('Error al obtener historial:', error);
+    return reply.code(500).send({ 
+      error: 'Error al obtener historial',
+      detalles: error.message
+    });
   }
+});
 
-  return {
-    tipo_estadistica: "global",
-    datos: {
-      total_usuarios: totalUsuariosWireMock,
-      promedio_calificacion: Number(promedio.toFixed(2)),
-      total_preguntas_respondidas: totalPreguntas
-    },
-    timestamp: new Date().toISOString()
-  };
+// GET /estadistica/categoria - Nuevo endpoint para estadísticas por categoría
+fastify.get('/estadistica/categoria', async (request, reply) => {
+  try {
+    const estadisticas = await EstadisticasService.obtenerEstadisticasPorCategoria();
+    
+    return {
+      tipo_estadistica: "por_categoria",
+      datos: estadisticas,
+      total_categorias: estadisticas.length,
+      timestamp: new Date().toISOString()
+    };
+  } catch (error) {
+    console.error('Error al obtener estadísticas por categoría:', error);
+    return reply.code(500).send({ 
+      error: 'Error al obtener estadísticas por categoría',
+      detalles: error.message
+    });
+  }
+});
+
+// GET /estadistica/dificultad - Nuevo endpoint para estadísticas por dificultad
+fastify.get('/estadistica/dificultad', async (request, reply) => {
+  try {
+    const estadisticas = await EstadisticasService.obtenerEstadisticasPorDificultad();
+    
+    return {
+      tipo_estadistica: "por_dificultad",
+      datos: estadisticas,
+      total_dificultades: estadisticas.length,
+      timestamp: new Date().toISOString()
+    };
+  } catch (error) {
+    console.error('Error al obtener estadísticas por dificultad:', error);
+    return reply.code(500).send({ 
+      error: 'Error al obtener estadísticas por dificultad',
+      detalles: error.message
+    });
+  }
+});
+
+// POST /estadistica/guardar - Nuevo endpoint para guardar estadísticas
+fastify.post('/estadistica/guardar', async (request, reply) => {
+  try {
+    const estadisticas = request.body;
+    
+    // Validar datos requeridos
+    if (!estadisticas.usuarioId || !estadisticas.calificacion) {
+      return reply.code(400).send({ 
+        error: 'usuarioId y calificacion son requeridos' 
+      });
+    }
+    
+    const resultado = await EstadisticasService.guardarEstadisticas(estadisticas);
+    
+    return {
+      mensaje: 'Estadísticas guardadas exitosamente',
+      id: resultado,
+      usuarioId: estadisticas.usuarioId,
+      timestamp: new Date().toISOString()
+    };
+  } catch (error) {
+    console.error('Error al guardar estadísticas:', error);
+    return reply.code(500).send({ 
+      error: 'Error al guardar estadísticas',
+      detalles: error.message
+    });
+  }
 });
 
 
@@ -210,8 +305,13 @@ const start = async () => {
     const port = process.env.PORT || 3000;
     const httpsPort = process.env.HTTPS_PORT || 3443;
     
+    // Conectar a MongoDB
+    console.log('Conectando a MongoDB...');
+    await connectToDatabase();
+    console.log('✅ Conectado a MongoDB exitosamente');
+    
     // Cargar usuarios de WireMock al iniciar
-    console.log('Iniciando microservicio...');
+    console.log('Cargando usuarios desde WireMock...');
     usuariosWireMock = await cargarUsuariosWireMock();
     
     if (process.env.NODE_ENV === 'production') {
