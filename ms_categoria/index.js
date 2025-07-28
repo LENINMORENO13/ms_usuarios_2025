@@ -1,30 +1,17 @@
-import fastify from 'fastify';
-import fastifySwagger from '@fastify/swagger';
-import fastifySwaggerUI from '@fastify/swagger-ui';
-import yaml from 'yamljs';
-import path from 'path';
-
-
-const fastify = require('fastify')({ logger: true });
 const connectDB = require('./db');
 
-fastify.register(require('fastify-sensible'))
-
-
-// Cargar archivo YAML
-const swaggerDocument = yaml.load(path.join(__dirname, '../swagger/swagger.yml'));
-
-await app.register(fastifySwagger, {
-  mode: 'static',
-  specification: {
-    document: swaggerDocument,
+const fs = require('fs');
+const path = require('path');
+const fastify = require('fastify')({
+  logger: true,
+  https: {
+    key: fs.readFileSync(path.join(__dirname, 'cert', 'key.pem')),
+    cert: fs.readFileSync(path.join(__dirname, 'cert', 'cert.pem'))
   }
 });
 
-await app.register(fastifySwaggerUI, {
-  routePrefix: '/docs'
-});
 
+// Swagger
 // 👇 REGISTRAR PLUGINS DE SWAGGER ANTES DE start()
 fastify.register(require('@fastify/swagger'), {
   swagger: {
@@ -51,8 +38,7 @@ fastify.register(require('@fastify/swagger-ui'), {
   exposeRoute: true
 });
 
-
-fastify.register(require('./routes/categoria.routes'), { prefix: '/api' });
+fastify.register(require('./src/routes/categoria.routes'), { prefix: '/api' });
 
 fastify.get('/', async (request, reply) => {
   return { mensaje: '¡Hola desde el microservicio de Categorías de Solfeapp!' };
