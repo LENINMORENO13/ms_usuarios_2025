@@ -1,0 +1,7 @@
+node_modules
+.env
+cert/
+coverage/
+test/
+file.txt
+.git
