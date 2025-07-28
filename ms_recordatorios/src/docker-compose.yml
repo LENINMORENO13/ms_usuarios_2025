@@ -1,0 +1,12 @@
+version: '3'
+services:
+  ms_recordatorios:
+    build: .
+    container_name: ms_recordatorios
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+    environment:
+      - NODE_ENV=production
+    restart: unless-stopped
