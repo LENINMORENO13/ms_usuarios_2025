@@ -4,13 +4,12 @@ const dotenv = require("dotenv");
 // Cargar variables de entorno desde el .env (que estará en la raíz del proyecto o montado en Docker)
 dotenv.config({ path: "/app/.env" });
 
-
 // Crear la instancia de Fastify con HTTPS (certificados en /app/certs dentro del contenedor)
 const fastify = require("fastify")({
   logger: true,
   https: {
-    key: fs.readFileSync("/app/certs/solfeapp.edu.ec.key"),
-    cert: fs.readFileSync("/app/certs/solfeapp.edu.ec.crt"),
+    key: fs.readFileSync("/app/certs/key.pem"),
+    cert: fs.readFileSync("/app/certs/cert.pem"),
   },
 });
 
@@ -30,16 +29,17 @@ fastify.register(usuariosRoutes, { prefix: "/usuarios" });
 const start = async () => {
   try {
     await fastify.listen({
-      port: parseInt(process.env.PORT) || 3000,
-      host: "0.0.0.0",
+      port: 443,
+      host: "0.0.0.0", 
     });
     console.log(
-      `Servidor corriendo en https://localhost:${process.env.PORT || 3000}`
+      `Servidor corriendo en https://www.solfeapp.com:443`
     );
   } catch (err) {
     fastify.log.error(err);
     process.exit(1);
   }
 };
+
 
 start();
