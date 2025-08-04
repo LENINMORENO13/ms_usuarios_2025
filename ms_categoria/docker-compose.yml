@@ -1,0 +1,10 @@
+version: '3.8'
+
+services:
+  categorias:
+    build: .
+    ports:
+      - "3443:3443"
+    volumes:
+      - .:/app
+    restart: unless-stopped
